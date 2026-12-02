@@ -22,7 +22,7 @@
 :root{
   --bg:#FFFFFF; --ink:#2A2420; --muted:#6B625C; --line:#E7E2DD; --rule:#2A2420; --soft:#F7F4F1;
   --accent:#DA5F8E; --accent-text:#B8436F; --accent-soft:#FBE6EE; --me-bg:#FBE6EE; --me-ink:#9C2F5C;
-  --t-conf:#9E5C76; --t-meet:#557F7B; --t-pg:#8F7354; --t-misc:#7D7A85; --t-hol:#B04A4A; --t-shift:#5F6F95; --t-ug:#6B8A5E;
+  --t-conf:#9E5C76; --t-meet:#557F7B; --t-exam:#8F7354; --t-misc:#7D7A85; --t-hol:#B04A4A; --t-shift:#5F6F95; --t-ug:#6B8A5E;
   --r:4px; color-scheme:light;
   font-size:18px;
 }
@@ -296,10 +296,12 @@ const SLOTS = ["อาจารย์","OB 1","OB 2","OB 3","GYN 1","GYN 2","GYN
 const OB = [1,2,3], GYN = [4,5,6], FEL = [7,8,9,10,11,12];
 const CAT = {
   conf:{label:"ประชุมวิชาการ",color:"var(--t-conf)"}, meet:{label:"ประชุม",color:"var(--t-meet)"},
-  pg:{label:"กิจกรรม post grad",color:"var(--t-pg)"}, misc:{label:"อื่นๆ",color:"var(--t-misc)"},
-  all:{label:"ทั้งหมด",color:"var(--t-misc)"} // chip only; events never have cat "all"
+  exam:{label:"สอบ",color:"var(--t-exam)"}, misc:{label:"อื่นๆ",color:"var(--t-misc)"}
 };
-const EV_TABS = ["all","conf","meet","pg","misc"];
+/* กิจกรรม filter chips = หน่วยงาน (Yam 02/12/2026); the ประเภท is the coloured dot. List comes from the server. */
+const UNIT_FALLBACK = ["ภาควิชา","ก่อนปริญญา","หลังปริญญา","วิจัย","คุณภาพ (PCT)"];
+const evUnits = () => ["all", ...((D&&D.units)||UNIT_FALLBACK)];
+const kindLabel = (e, withUnit) => esc(e.type) + (withUnit && e.unit ? " · " + esc(e.unit) : "");
 const WD_SHORT = ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
 const WD_FULL = ["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
 const MON_SHORT = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
@@ -442,7 +444,7 @@ document.addEventListener("visibilitychange",()=>{
 const state = {
   tab: store.get("tab","today"), mine: store.get("mine",false),
   day:null, rfOpen:false, month:null, slot:store.get("slot","staff"), shiftPast:false,
-  evCat:"all", evView:store.get("evView","list"), evMonth:null, evPast:false, ugYear:"all", ugTeam:"all", ugKind:"all", ugPast:false
+  evUnit:"all", evView:store.get("evView","list"), evMonth:null, evPast:false, ugYear:"all", ugTeam:"all", ugKind:"all", ugPast:false
 };
 
 /* ======================= people ======================= */
@@ -464,7 +466,7 @@ function namesShort(list, max){
 }
 function involvesMe(e){
   if(e.hol) return true;
-  if(e.cat==="misc" && !e.people.length) return true; // e.g. ประชุมวิชาการภายนอก: concerns everyone
+  if(e.all) return true; // ประชุมวิชาการภายนอก: concerns everyone
   return e.people.some(tokenHasMe);
 }
 const shiftOf = d => D.shifts[d];
@@ -500,7 +502,7 @@ function linkBtn(u){
   const k=linkKind(u);
   return `<a class="zoom" href="${esc(u)}" target="_blank" rel="noopener">${k==="Zoom"?ICON.video+"เข้า Zoom":ICON.ext+"เปิด "+k}</a>`;
 }
-function evRow(e, showKind){
+function evRow(e, showKind, withUnit){
   const c=CAT[e.cat]||CAT.misc;
   const multi=e.endDate && e.endDate!==e.date;
   const sub=[];
@@ -510,7 +512,7 @@ function evRow(e, showKind){
   if(e.location) sub.push(esc(e.location));
   return `<div class="row" role="button" tabindex="0" data-open="${e.id}" style="--tc:${c.color}">
     <span class="dot"></span><span class="tm">${timeHTML(e)}</span>
-    <div class="body">${showKind?`<span class="kind">${esc(e.type)}</span>`:""}<span class="ttl">${esc(e.title)}</span>
+    <div class="body">${showKind?`<span class="kind">${kindLabel(e,withUnit!==false)}</span>`:""}<span class="ttl">${esc(e.title)}</span>
       ${sub.length?`<span class="sub">${sub.join(" · ")}</span>`:""}
       ${e.link?`<span>${linkBtn(e.link)}</span>`:""}</div></div>`;
 }
@@ -635,7 +637,7 @@ function renderShifts(){
 
 /* ======================= กิจกรรม ======================= */
 function renderEvents(){
-  let list=state.evCat==="all"?EVENTS.slice():EVENTS.filter(e=>e.cat===state.evCat);
+  let list=state.evUnit==="all"?EVENTS.slice():EVENTS.filter(e=>e.unit===state.evUnit);
   if(state.mine) list=list.filter(involvesMe);
   // events touching this month (a multi-day event shows in every month it covers)
   const mFirst=state.evMonth+"-01", mLast=state.evMonth+"-31";
@@ -643,7 +645,7 @@ function renderEvents(){
   const isNow=state.evMonth===TODAY.slice(0,7);
   const nPast=isNow?list.filter(e=>e.endDate<TODAY).length:0;
   const seg=`<div class="seg noprint" role="group" aria-label="มุมมอง">${[["list","รายการ"],["grid","ตารางรายเดือน"]].map(([k,l])=>`<button type="button" data-evview="${k}" aria-pressed="${state.evView===k}">${l}</button>`).join("")}</div>`;
-  const chips=`<div class="chips noprint" role="group" aria-label="ประเภทกิจกรรม">${EV_TABS.map(k=>`<button class="chip" type="button" data-evcat="${k}" aria-pressed="${state.evCat===k}">${CAT[k].label}</button>`).join("")}</div>`;
+  const chips=`<div class="chips noprint" role="group" aria-label="หน่วยงาน">${evUnits().map(k=>`<button class="chip" type="button" data-evunit="${esc(k)}" aria-pressed="${state.evUnit===k}">${k==="all"?"ทั้งหมด":esc(k)}</button>`).join("")}</div>`;
   if(state.evView==="grid"){ // whole month, past days included
     $("v-events").innerHTML=`${seg}<div class="noprint">${monthNav("evMonth")}</div>${chips}${monthGrid(list)}`;
     return;
@@ -654,7 +656,7 @@ function renderEvents(){
     ${monthNav("evMonth")}
     ${chips}
     ${pastBtn("evPast",nPast)}
-    ${list.length?groupByDate(list,e=>evRow(e,state.evCat==="misc"||state.evCat==="all")):`<div class="empty">${state.mine?"ไม่มีรายการของคุณในเดือนนี้":"ไม่มีรายการในเดือนนี้"}</div>`}`;
+    ${list.length?groupByDate(list,e=>evRow(e,true,state.evUnit==="all")):`<div class="empty">${state.mine?"ไม่มีรายการของคุณในเดือนนี้":"ไม่มีรายการในเดือนนี้"}</div>`}`;
 }
 
 /* Monthly table like the paper ตารางชมพู (Yam 06/11/2026): Mon–Fri columns, one row per week.
@@ -762,6 +764,7 @@ function openEvent(id){
   const multi=e.endDate && e.endDate!==e.date;
   const facts=[["วันที่", multi?`${dShort(e.date,true)} – ${dShort(e.endDate,true)}`:dLong(e.date)],
                ["เวลา", e.start?`<span class="num">${esc(e.start)}${e.end?" – "+esc(e.end):""} น.</span>`:"ทั้งวัน"]];
+  if(!isUg && e.unit) facts.push(["หน่วยงาน",esc(e.unit)]);
   if(isUg){
     facts.push(["ชั้นปี / สาย",`ปี ${esc(e.year)} · ${teamLabel(e.team)}`]);
     if(e.type && e.kind!=="exam") facts.push(["รูปแบบ",esc(e.type)]);
@@ -835,7 +838,7 @@ function activate(t, ev){
   if(t.dataset.month){ const k=t.dataset.mkey; const [y,m]=state[k].split("-").map(Number); const d=new Date(y,m-1+Number(t.dataset.month),1); state[k]=d.getFullYear()+"-"+pad(d.getMonth()+1); render(); return; }
   if(t.dataset.evview){ state.evView=t.dataset.evview; store.set("evView",state.evView); render(); return; }
   if(t.id==="b-print"){ fitPrint_(); window.print(); return; }
-  if(t.dataset.evcat){ state.evCat=t.dataset.evcat; render(); return; }
+  if(t.dataset.evunit){ state.evUnit=t.dataset.evunit; render(); return; }
   if(t.dataset.ug){ const [k,v]=t.dataset.ug.split(":"); state[k]=v; render(); return; }
   if(t.dataset.past){ state[t.dataset.past]=!state[t.dataset.past]; render(); return; }
 }
