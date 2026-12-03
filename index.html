@@ -45,7 +45,7 @@ svg.i{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
 .fs button{color:#fff;padding:2px 10px;font-weight:600;font-size:.9rem;min-height:36px}
 .fs button+button{border-left:1px solid rgba(255,255,255,.75)}
 
-.wrap{max-width:600px;margin:0 auto;padding:0 16px calc(90px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:600px;margin:0 auto;padding:0 16px calc(116px + env(safe-area-inset-bottom,0px))} /* bar ≈ 92px + room to breathe */
 .userbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .userbar .who{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toggle{display:flex;align-items:center;gap:8px;font-size:.92rem;min-height:40px}
@@ -130,12 +130,18 @@ svg.i{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
 .lrow .body .ttl{color:var(--accent-text)}
 .lrow .lkind{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:.82rem;color:var(--accent-text);border:1px solid var(--accent-text);border-radius:var(--r);padding:2px 8px;white-space:nowrap}
 
-/* bottom tabs */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid #D9D0C6;padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs .in{max-width:600px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
-.tabs button{display:grid;justify-items:center;gap:1px;padding:7px 2px 8px;font-size:.78rem;color:var(--muted);text-align:center}
-.tabs svg{width:24px;height:24px}
-.tabs button[aria-current="page"]{color:var(--accent-text);font-weight:700;box-shadow:inset 0 3px 0 var(--accent)}
+/* bottom bar (Yam 03/12/2026): fixed two rows of four, icon beside label, 44px rows; active page =
+   pink tint on the whole button. Label size is fixed in px (not rem) so A+ can't make labels overflow
+   on a small iPhone; the bar never collapses or hides. */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1.5px solid #BDB3AA;padding:2px 4px env(safe-area-inset-bottom,0px)}
+.tabs .in{max-width:600px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:5px;height:44px;padding:0 2px;font-size:15px;line-height:1;color:var(--muted);white-space:nowrap;border-radius:var(--r);min-width:0}
+.tabs svg{width:18px;height:18px;flex:none}
+.tabs button[aria-current="page"]{background:var(--accent-soft);color:var(--accent-text);font-weight:700}
+@media (max-width:340px){.tabs button{font-size:13.5px;gap:3px}.tabs svg{width:16px;height:16px}}
+
+/* ของฉัน: "แสดงเพิ่ม" sits at the end of the list and loads more days as it scrolls into view */
+.more{width:100%;margin-top:10px;padding:10px;color:var(--muted);font-size:.92rem;text-align:center}
 
 /* detail sheet */
 .backdrop{position:fixed;inset:0;background:rgba(30,20,25,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -270,16 +276,23 @@ html.pmode .me{background:none !important;color:inherit !important;padding:0 !im
     </div>
     <main>
       <section data-view="today" id="v-today"></section>
+      <section data-view="my" id="v-my" hidden></section>
       <section data-view="shifts" id="v-shifts" hidden></section>
+      <section data-view="duty" id="v-duty" hidden></section>
       <section data-view="events" id="v-events" hidden></section>
+      <section data-view="unit" id="v-unit" hidden></section>
       <section data-view="ug" id="v-ug" hidden></section>
       <section data-view="links" id="v-links" hidden></section>
     </main>
   </div>
+  <!-- Two rows of four (Yam 03/12/2026): วันนี้ ของฉัน เวร สาย / กิจกรรม หน่วย นิสิต ลิงก์ -->
   <nav class="tabs" aria-label="เมนู"><div class="in">
     <button type="button" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/></svg>วันนี้</button>
+    <button type="button" data-tab="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.8-3.7 3.6-5.6 7.2-5.6s6.4 1.9 7.2 5.6"/></svg>ของฉัน</button>
     <button type="button" data-tab="shifts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>เวร</button>
+    <button type="button" data-tab="duty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.1"/><path d="M3.3 19.5c.6-3.1 2.8-4.8 5.7-4.8s5.1 1.7 5.7 4.8"/><path d="M15.6 5.7a3.1 3.1 0 0 1 0 5.6M17.6 14.9c1.7.6 2.8 2.2 3.1 4.6"/></svg>สาย</button>
     <button type="button" data-tab="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>กิจกรรม</button>
+    <button type="button" data-tab="unit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 20V8.5L12 4.5l7.5 4V20"/><path d="M3 20h18M10 20v-4h4v4M12 8v4M10 10h4"/></svg>หน่วย</button>
     <button type="button" data-tab="ug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v5c1.5 1.6 3.4 2.4 5.5 2.4s4-.8 5.5-2.4v-5"/></svg>นิสิต</button>
     <button type="button" data-tab="links"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>ลิงก์</button>
   </div></nav>
@@ -298,9 +311,13 @@ const CAT = {
   conf:{label:"ประชุมวิชาการ",color:"var(--t-conf)"}, meet:{label:"ประชุม",color:"var(--t-meet)"},
   exam:{label:"สอบ",color:"var(--t-exam)"}, misc:{label:"อื่นๆ",color:"var(--t-misc)"}
 };
-/* กิจกรรม filter chips = หน่วยงาน (Yam 02/12/2026); the ประเภท is the coloured dot. List comes from the server. */
-const UNIT_FALLBACK = ["ภาควิชา","ก่อนปริญญา","หลังปริญญา","วิจัย","คุณภาพ (PCT)"];
-const evUnits = () => ["all", ...((D&&D.units)||UNIT_FALLBACK)];
+/* กิจกรรม filter chips = ประเภท (Yam 03/12/2026; replaces the หน่วยงาน chips). Fixed order, then any other
+   ประเภท found in the data. วันหยุด has no chip: holidays show only under ทั้งหมด. */
+const EV_TYPE_ORDER = ["ประชุมวิชาการ","ประชุม","สอบ","ประชุมวิชาการภายนอก","อื่นๆ"];
+const evTypes = () => {
+  const extra = [...new Set(EVENTS.map(e=>e.type))].filter(t=>t && t!=="วันหยุด" && !EV_TYPE_ORDER.includes(t));
+  return ["all", ...EV_TYPE_ORDER, ...extra];
+};
 const kindLabel = (e, withUnit) => esc(e.type) + (withUnit && e.unit ? " · " + esc(e.unit) : "");
 const WD_SHORT = ["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
 const WD_FULL = ["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
@@ -407,8 +424,7 @@ function useData(data, me){
   if(!state.evMonth) state.evMonth=TODAY.slice(0,7);
   $("who").innerHTML=esc(ME);
   // ผู้ดูแลตาราง (view-only admins) aren't in the schedule, so "เฉพาะของฉัน" would always be empty for them.
-  const inSchedule=!!D.people[ME];
-  $("mine").hidden=!inSchedule;
+  inSchedule=!!D.people[ME];
   if(!inSchedule) state.mine=false;
   show("app"); render();
 }
@@ -444,7 +460,7 @@ document.addEventListener("visibilitychange",()=>{
 const state = {
   tab: store.get("tab","today"), mine: store.get("mine",false),
   day:null, rfOpen:false, month:null, slot:store.get("slot","staff"), shiftPast:false,
-  evUnit:"all", evView:store.get("evView","list"), evMonth:null, evPast:false, ugYear:"all", ugTeam:"all", ugKind:"all", ugPast:false
+  myKind:"all", evType:"all", evView:store.get("evView","list"), evMonth:null, evPast:false, ugYear:"all", ugTeam:"all", ugKind:"all", ugPast:false
 };
 
 /* ======================= people ======================= */
@@ -637,7 +653,7 @@ function renderShifts(){
 
 /* ======================= กิจกรรม ======================= */
 function renderEvents(){
-  let list=state.evUnit==="all"?EVENTS.slice():EVENTS.filter(e=>e.unit===state.evUnit);
+  let list=state.evType==="all"?EVENTS.slice():EVENTS.filter(e=>e.type===state.evType);
   if(state.mine) list=list.filter(involvesMe);
   // events touching this month (a multi-day event shows in every month it covers)
   const mFirst=state.evMonth+"-01", mLast=state.evMonth+"-31";
@@ -645,7 +661,7 @@ function renderEvents(){
   const isNow=state.evMonth===TODAY.slice(0,7);
   const nPast=isNow?list.filter(e=>e.endDate<TODAY).length:0;
   const seg=`<div class="seg noprint" role="group" aria-label="มุมมอง">${[["list","รายการ"],["grid","ตารางรายเดือน"]].map(([k,l])=>`<button type="button" data-evview="${k}" aria-pressed="${state.evView===k}">${l}</button>`).join("")}</div>`;
-  const chips=`<div class="chips noprint" role="group" aria-label="หน่วยงาน">${evUnits().map(k=>`<button class="chip" type="button" data-evunit="${esc(k)}" aria-pressed="${state.evUnit===k}">${k==="all"?"ทั้งหมด":esc(k)}</button>`).join("")}</div>`;
+  const chips=`<div class="chips noprint" role="group" aria-label="ประเภท">${evTypes().map(k=>`<button class="chip" type="button" data-evtype="${esc(k)}" aria-pressed="${state.evType===k}">${k==="all"?"ทั้งหมด":esc(k)}</button>`).join("")}</div>`;
   if(state.evView==="grid"){ // whole month, past days included
     $("v-events").innerHTML=`${seg}<div class="noprint">${monthNav("evMonth")}</div>${chips}${monthGrid(list)}`;
     return;
@@ -656,7 +672,7 @@ function renderEvents(){
     ${monthNav("evMonth")}
     ${chips}
     ${pastBtn("evPast",nPast)}
-    ${list.length?groupByDate(list,e=>evRow(e,true,state.evUnit==="all")):`<div class="empty">${state.mine?"ไม่มีรายการของคุณในเดือนนี้":"ไม่มีรายการในเดือนนี้"}</div>`}`;
+    ${list.length?groupByDate(list,e=>evRow(e,true)):`<div class="empty">${state.mine?"ไม่มีรายการของคุณในเดือนนี้":"ไม่มีรายการในเดือนนี้"}</div>`}`;
 }
 
 /* Monthly table like the paper ตารางชมพู (Yam 06/11/2026): Mon–Fri columns, one row per week.
@@ -728,6 +744,99 @@ function renderUG(){
     ${chipRow("ประเภท","ugKind",[["all","ทั้งหมด"],["lesson","เรียน"],["exam","สอบ"]])}
     ${pastBtn("ugPast",nPast)}
     ${list.length?groupByDate(list,ugRow):`<div class="empty">${state.mine?"ไม่มีการสอนของคุณ":"ไม่มีรายการ"}</div>`}`;
+}
+
+/* ======================= ของฉัน (Yam 03/12/2026) =======================
+   Everything tagged with the viewer's name — shifts, activities, undergrad teaching — as one list by date,
+   from today on, no month paging. Days with nothing are skipped. The data is already on the phone, so the
+   list is built in full but drawn MY_STEP days at a time as the person scrolls (keeps old phones quick).
+   Chips (Yam 03/12): ทั้งหมด | เวร | ประชุมวิชาการ | ประชุม | นิสิต | อื่นๆ. สอบ goes under นิสิต when its
+   หน่วยงาน is ก่อนปริญญา, else under อื่นๆ (post-grad exams). View-only users have no tagged items,
+   so they see all activities. */
+const MY_STEP = 20;
+const MY_CHIPS = [["all","ทั้งหมด"],["shift","เวร"],["conf","ประชุมวิชาการ"],["meet","ประชุม"],["ug","นิสิต"],["misc","อื่นๆ"]];
+let MY = {groups:[], shown:0, key:""};
+let inSchedule = false; // false for ผู้ใช้ดูอย่างเดียว (set in useData)
+function myChipOf(it){
+  if(it.k==="shift") return "shift";
+  if(it.k==="ug") return "ug";
+  const e=it.e;
+  if(e.cat==="conf"||e.cat==="meet") return e.cat;
+  if(e.cat==="exam" && e.unit==="ก่อนปริญญา") return "ug";
+  return "misc";
+}
+/** All of my items from today on: {k:"shift"|"ev"|"ug", date, start, ...}. */
+function myItems(){
+  const items=[];
+  const onOrAfterToday = e => e.date>=TODAY ? e.date : TODAY; // an event already under way shows today
+  if(!inSchedule){
+    EVENTS.filter(e=>e.endDate>=TODAY).forEach(e=>items.push({k:"ev",e,date:onOrAfterToday(e),start:e.start||""}));
+    return items;
+  }
+  Object.keys(D.shifts).filter(d=>d>=TODAY).forEach(d=>{
+    const s=D.shifts[d];
+    s.forEach((n,i)=>{ if(n===ME) items.push({k:"shift",date:d,slot:i,start:shiftTime(d).slice(0,5)}); });
+  });
+  EVENTS.filter(e=>!e.hol && e.endDate>=TODAY && e.people.some(tokenHasMe))
+    .forEach(e=>items.push({k:"ev",e,date:onOrAfterToday(e),start:e.start||""}));
+  UG.filter(u=>u.date>=TODAY && (u.teachers||[]).some(tokenHasMe))
+    .forEach(u=>items.push({k:"ug",e:u,date:u.date,start:u.start||""}));
+  return items;
+}
+function myShiftRow(it){
+  const d=it.date, [from,to]=shiftTime(d).split(" – "), h=holidayOn(d);
+  const ttl=it.slot===0?"อาจารย์เวร":"เวร "+SLOTS[it.slot];
+  return `<div class="row" role="button" tabindex="0" data-roster="${d}" style="--tc:var(--t-shift)">
+    <span class="dot"></span><span class="tm"><b class="num">${from}</b><span class="num">${to}</span></span>
+    <div class="body"><span class="kind">เวรนอกเวลา</span><span class="ttl">${esc(ttl)}</span>${h?`<span class="sub">${esc(h.title)}</span>`:""}</div></div>`;
+}
+const myRow = it => it.k==="shift" ? myShiftRow(it) : it.k==="ug" ? ugRow(it.e) : evRow(it.e,true,true);
+function myGroupHTML([d,items]){ return dayHead(d)+items.map(myRow).join(""); }
+function renderMine(){
+  const all=myItems();
+  const have=new Set(all.map(myChipOf));
+  const chips=MY_CHIPS.filter(([k])=>k==="all"||have.has(k)); // only chips that have something
+  if(!chips.some(([k])=>k===state.myKind)) state.myKind="all";
+  const list=state.myKind==="all"?all:all.filter(it=>myChipOf(it)===state.myKind);
+  const byDay={}; list.forEach(it=>(byDay[it.date]=byDay[it.date]||[]).push(it));
+  // same order inside a day as กิจกรรม (all-day first, then by start time)
+  const groups=Object.keys(byDay).sort().map(d=>[d,byDay[d].sort((a,b)=>a.start.localeCompare(b.start))]);
+  // keep how far the person had scrolled when the data refreshes; start again when the chip changes
+  const key=state.myKind+"|"+ME;
+  const keep=MY.key===key ? Math.max(MY.shown,MY_STEP) : MY_STEP;
+  MY={groups, shown:0, key};
+  $("v-my").innerHTML=`
+    ${!inSchedule?`<div class="flabel">กิจกรรมทั้งหมดของภาควิชา ตั้งแต่วันนี้</div>`:""}
+    ${chips.length>2?`<div class="chips" role="group" aria-label="ประเภท">${chips.map(([k,l])=>`<button class="chip" type="button" data-mykind="${k}" aria-pressed="${state.myKind===k}">${l}</button>`).join("")}</div>`:""}
+    <div id="my-list">${groups.length?"":`<div class="empty">${state.myKind==="all"?"ไม่มีรายการของคุณตั้งแต่วันนี้":"ไม่มีรายการประเภทนี้ตั้งแต่วันนี้"}</div>`}</div>
+    <button class="more" type="button" id="my-more" hidden>แสดงเพิ่ม</button>`;
+  moreMine(keep);
+  watchMore();
+}
+/** Draws the next n days of the list; hides "แสดงเพิ่ม" once everything is shown. */
+function moreMine(n){
+  const next=MY.groups.slice(MY.shown, MY.shown+(n||MY_STEP));
+  if(next.length) $("my-list").insertAdjacentHTML("beforeend", next.map(myGroupHTML).join(""));
+  MY.shown+=next.length;
+  $("my-more").hidden = MY.shown>=MY.groups.length;
+}
+// Loads more before the person reaches the end. Old browsers without IntersectionObserver use the button.
+let moreObs=null;
+function watchMore(){
+  if(!("IntersectionObserver" in window)) return;
+  if(!moreObs) moreObs=new IntersectionObserver(ents=>{
+    const el=$("my-more");
+    if(ents.some(x=>x.isIntersecting) && state.tab==="my" && !el.hidden){
+      moreMine();
+      moreObs.unobserve(el); moreObs.observe(el); // fires again if the end is still in view
+    }
+  },{rootMargin:"0px 0px 800px 0px"});
+  moreObs.disconnect(); moreObs.observe($("my-more"));
+}
+
+/* ======================= สาย, หน่วย (not built yet) ======================= */
+function renderSoon(id, what){
+  $(id).innerHTML=`<div class="sec"><h2>${what}</h2></div><div class="empty">หน้านี้กำลังจัดทำ ยังไม่เปิดใช้</div>`;
 }
 
 /* ======================= ลิงก์ ======================= */
@@ -817,12 +926,16 @@ window.addEventListener("afterprint",unfitPrint_);
 function render(){
   if(!D) return;
   unfitPrint_(); // in case afterprint never fired (some phones)
-  document.querySelectorAll("[data-view]").forEach(v=>v.hidden=v.dataset.view!==state.tab);
-  document.querySelectorAll("[data-tab]").forEach(b=>b.dataset.tab===state.tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  if(!document.querySelector(`[data-view="${state.tab}"]`)) state.tab="today"; // saved tab no longer exists
   $("mine").setAttribute("aria-pressed",state.mine);
+  // เฉพาะของฉัน: not on ของฉัน (already only mine) or the pages not built yet; never for view-only users
+  $("mine").hidden = !inSchedule || ["my","duty","unit"].includes(state.tab);
   $("userbar").hidden = state.tab==="links";
   $("app").classList.toggle("wide", state.tab==="events" && state.evView==="grid");
-  ({today:renderToday,shifts:renderShifts,events:renderEvents,ug:renderUG,links:renderLinks})[state.tab]();
+  document.querySelectorAll("[data-view]").forEach(v=>v.hidden=v.dataset.view!==state.tab);
+  document.querySelectorAll("[data-tab]").forEach(b=>b.dataset.tab===state.tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  ({today:renderToday, my:renderMine, shifts:renderShifts, duty:()=>renderSoon("v-duty","ตารางสาย"),
+    events:renderEvents, unit:()=>renderSoon("v-unit","กิจกรรมหน่วย"), ug:renderUG, links:renderLinks})[state.tab]();
 }
 $("mine").addEventListener("click",()=>{ state.mine=!state.mine; store.set("mine",state.mine); state.rfOpen=false; render(); });
 document.addEventListener("change",e=>{ if(e.target.id==="daypick"&&e.target.value){ state.day=e.target.value; state.rfOpen=false; render(); } });
@@ -838,7 +951,9 @@ function activate(t, ev){
   if(t.dataset.month){ const k=t.dataset.mkey; const [y,m]=state[k].split("-").map(Number); const d=new Date(y,m-1+Number(t.dataset.month),1); state[k]=d.getFullYear()+"-"+pad(d.getMonth()+1); render(); return; }
   if(t.dataset.evview){ state.evView=t.dataset.evview; store.set("evView",state.evView); render(); return; }
   if(t.id==="b-print"){ fitPrint_(); window.print(); return; }
-  if(t.dataset.evunit){ state.evUnit=t.dataset.evunit; render(); return; }
+  if(t.dataset.mykind){ state.myKind=t.dataset.mykind; render(); return; }
+  if(t.id==="my-more"){ moreMine(); return; }
+  if(t.dataset.evtype){ state.evType=t.dataset.evtype; render(); return; }
   if(t.dataset.ug){ const [k,v]=t.dataset.ug.split(":"); state[k]=v; render(); return; }
   if(t.dataset.past){ state[t.dataset.past]=!state[t.dataset.past]; render(); return; }
 }
