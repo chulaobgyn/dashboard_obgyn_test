@@ -22,7 +22,7 @@
 :root{
   --bg:#FFFFFF; --ink:#2A2420; --muted:#6B625C; --line:#E7E2DD; --rule:#2A2420; --soft:#F7F4F1;
   --accent:#DA5F8E; --accent-text:#B8436F; --accent-soft:#FBE6EE; --me-bg:#FBE6EE; --me-ink:#9C2F5C;
-  --t-conf:#9E5C76; --t-meet:#557F7B; --t-exam:#8F7354; --t-misc:#7D7A85; --t-hol:#B04A4A; --t-shift:#5F6F95; --t-ug:#6B8A5E;
+  --t-conf:#9E5C76; --t-meet:#557F7B; --t-exam:#8F7354; --t-misc:#7D7A85; --t-hol:#B04A4A; --t-shift:#5F6F95; --t-ug:#6B8A5E; --t-team:#7A6A9E;
   --r:4px; color-scheme:light;
   font-size:18px;
 }
@@ -140,6 +140,15 @@ svg.i{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
 .tabs svg{width:18px;height:18px;flex:none}
 .tabs button[aria-current="page"]{background:var(--accent-soft);color:var(--accent-text);font-weight:700}
 @media (max-width:340px){.tabs button{font-size:13.5px;gap:3px}.tabs svg{width:16px;height:16px}}
+
+/* ตารางสาย (04/12/2026): duty rows aren't tappable; "สอน" tag after teaching names; one thin line per date in ของฉัน */
+.row.static{cursor:default}
+.tm.duty b{font-size:.95rem}
+.stag{display:inline-block;font-size:.72rem;font-weight:700;color:var(--t-team);border:1px solid var(--t-team);border-radius:var(--r);padding:0 5px;margin-left:3px;vertical-align:.1em;line-height:1.4}
+.wardline{margin-top:12px;padding:8px 10px;background:var(--soft);border-left:4px solid var(--t-team);font-size:.95rem}
+.wardline b{color:var(--t-team)}
+.tline{margin-top:6px;padding:5px 10px;background:var(--soft);border-left:3px solid var(--t-team);font-size:.92rem;font-weight:600}
+.tline.mine{background:var(--accent-soft)}
 
 /* ของฉัน: "แสดงเพิ่ม" sits at the end of the list and loads more days as it scrolls into view */
 .more{width:100%;margin-top:10px;padding:10px;color:var(--muted);font-size:.92rem;text-align:center}
@@ -416,11 +425,13 @@ $("b-retry").addEventListener("click",()=>load());
 
 /* ======================= data ======================= */
 let D=null, ME="", TODAY=bangkokToday(), lastLoad=0;
-let EVENTS=[], UG=[], DIV=[], ROTA=[], DIVS=[];
+let EVENTS=[], UG=[], DIV=[], ROTA=[], DIVS=[], TEAMS=[];
 function useData(data, me){
   D=data; ME=me; TODAY=bangkokToday();
   EVENTS=D.events||[]; UG=D.ug||[];
-  DIV=D.div||[]; ROTA=D.rota||[]; DIVS=D.divisions||[];
+  DIV=D.div||[]; ROTA=D.rota||[]; DIVS=D.divisions||[]; TEAMS=D.teams||[];
+  if(!state.teamMonth) state.teamMonth=TODAY.slice(0,7);
+  if(state.team===undefined) state.team=teamDefault();
   if(!state.unitMonth) state.unitMonth=TODAY.slice(0,7);
   if(state.unitDiv===undefined) state.unitDiv=unitDefault();
   if(!state.day) state.day=TODAY;
@@ -465,6 +476,7 @@ const state = {
   tab: store.get("tab","today"), mine: store.get("mine",false),
   day:null, rfOpen:false, month:null, slot:store.get("slot","staff"), shiftPast:false,
   unitDiv:undefined, unitView:store.get("unitView","ev"), unitMonth:null, unitPast:false, uoOpen:false,
+  team:undefined, teamMonth:null, teamPast:false, tfOpen:false,
   myKind:"all", evType:"all", evView:store.get("evView","list"), evMonth:null, evPast:false, ugYear:"all", ugTeam:"all", ugKind:"all", ugPast:false
 };
 
@@ -577,6 +589,7 @@ function renderToday(){
       <button class="btn" type="button" data-day="0" ${d===TODAY?"disabled":""}>วันนี้</button>
     </div>
     ${hol?`<button class="holiday" type="button" data-open="${hol.id}">${esc(hol.title)}${hol.notes?`<small>${esc(hol.notes)}</small>`:""}</button>`:""}
+    ${todayTeamHTML(d)}
     <div class="sec" id="sec-shift"><h2>อาจารย์เวร <small>${WD_FULL[dow(d)]}</small></h2>
       ${!s?`<div class="empty">ยังไม่มีตารางเวรของวันนี้</div>`:!s[0]?`<div class="empty">ยังไม่มีชื่ออาจารย์เวรของวันนี้${rfCount?" (เวรแพทย์ประจำบ้าน / Fellow อยู่ด้านล่าง)":""}</div>`:
         showStaff?`<div class="row" role="button" tabindex="0" data-roster="${d}" style="--tc:var(--t-shift)"><span class="dot"></span>
@@ -776,11 +789,13 @@ function renderUG(){
    so they see all activities. */
 const MY_STEP = 20;
 // หน่วย chip (Yam 03/12/2026): division events + ตารางงานหน่วย, so each chip matches a page in the bottom bar.
-const MY_CHIPS = [["all","ทั้งหมด"],["shift","เวร"],["conf","ประชุมวิชาการ"],["meet","ประชุม"],["unit","หน่วย"],["ug","นิสิต"],["misc","อื่นๆ"]];
+// สาย chip (Yam 04/12/2026, option B): ตารางสาย duties; under ทั้งหมด they are one thin line at the top of each date.
+const MY_CHIPS = [["all","ทั้งหมด"],["shift","เวร"],["team","สาย"],["conf","ประชุมวิชาการ"],["meet","ประชุม"],["unit","หน่วย"],["ug","นิสิต"],["misc","อื่นๆ"]];
 let MY = {groups:[], shown:0, key:""};
 let inSchedule = false; // false for ผู้ใช้ดูอย่างเดียว (set in useData)
 function myChipOf(it){
   if(it.k==="shift") return "shift";
+  if(it.k==="team") return "team";
   if(it.k==="ug") return "ug";
   const e=it.e;
   if(e.rota || /^d\d/.test(e.id)) return "unit"; // ตารางงานหน่วย or a division tab (ids d<n>-<row>)
@@ -804,6 +819,9 @@ function myItems(){
     .forEach(e=>items.push({k:"ev",e,date:onOrAfterToday(e),start:e.start||""}));
   UG.filter(u=>u.date>=TODAY && (u.teachers||[]).some(tokenHasMe))
     .forEach(u=>items.push({k:"ug",e:u,date:u.date,start:u.start||""}));
+  // ตารางสาย duties naming me (04/12/2026). Ward is monthly: shown once, on its 1st or today if the month has begun.
+  TEAMS.filter(t=>t.people.includes(ME) && (t.duty==="Ward" ? t.date.slice(0,7)>=TODAY.slice(0,7) : t.date>=TODAY))
+    .forEach(t=>items.push({k:"team",t,date:t.date<TODAY?TODAY:t.date,start:""}));
   // division events and ตารางงานหน่วย that name me (03/12/2026) — under the หน่วย chip
   [...DIV,...ROTA].filter(e=>e.endDate>=TODAY && e.people.some(tokenHasMe))
     .forEach(e=>items.push({k:"ev",e,date:onOrAfterToday(e),start:e.start||""}));
@@ -817,7 +835,11 @@ function myShiftRow(it){
     <div class="body"><span class="kind">เวรนอกเวลา</span><span class="ttl">${esc(ttl)}</span>${h?`<span class="sub">${esc(h.title)}</span>`:""}</div></div>`;
 }
 const myRow = it => it.k==="shift" ? myShiftRow(it) : it.k==="ug" ? ugRow(it.e) : evRow(it.e,true,true);
-function myGroupHTML([d,items]){ return dayHead(d)+items.map(myRow).join(""); }
+// A date's สาย duties = one thin line ("สาย: OPD (สอน)") at the top, not full cards (Yam 04/12/2026).
+function myGroupHTML([d,items]){
+  const tm=items.filter(it=>it.k==="team"), rest=items.filter(it=>it.k!=="team");
+  return dayHead(d)+(tm.length?`<div class="tline">สาย: ${tm.map(it=>teamDutyLabel(it.t,true)).join(", ")}</div>`:"")+rest.map(myRow).join("");
+}
 function renderMine(){
   const all=myItems();
   const have=new Set(all.map(myChipOf));
@@ -901,9 +923,63 @@ function renderUnit(){
     ${list.length?groupByDate(list,e=>evRow(e,!rota,false)):`<div class="empty">${none}</div>`}`;
 }
 
-/* ======================= สาย (not built yet) ======================= */
-function renderSoon(id, what){
-  $(id).innerHTML=`<div class="sec"><h2>${what}</h2></div><div class="empty">หน้านี้กำลังจัดทำ ยังไม่เปิดใช้</div>`;
+/* ======================= สาย (ตารางสาย, Yam 04/12/2026, SPEC 13) =======================
+   Staff daytime duties by สาย: OPD · ANC · OR · LR on weekdays, and one ward staff per สาย per month (Ward).
+   Chips สาย 1–5, no ทั้งหมด. Opens on the viewer's own สาย (their หน่วยงานต่างๆ group "สาย n"); residents, view-only users and staff
+   with no สาย get the last chip they picked on this phone, and a "เลือกสาย" prompt the first time (like หน่วย).
+   Holiday rows never arrive (left out by the server). Rows aren't tappable: everything is on the row. */
+const TEAM_IDS = ["1","2","3","4","5"];
+const myTeam = () => { const g=Object.keys(D.groups).find(g=>/^สาย [1-5]$/.test(g) && D.groups[g].includes(ME)); return g ? g.slice(-1) : ""; };
+function teamDefault(){
+  const mine=myTeam(); if(mine) return mine;
+  const last=store.get("team",null);
+  return TEAM_IDS.includes(last) ? last : null;
+}
+/** For ของฉัน: "OPD", "OPD (สอน)" if I teach, "Ward (ทั้งเดือน)", plus "(สาย n)" when it is not my own สาย (a trade). */
+function teamDutyLabel(t, forMe){
+  let s=t.duty==="Ward"?"Ward (ทั้งเดือน)":t.duty;
+  if(forMe && t.teach.includes(ME)) s+=" (สอน)";
+  if(forMe && t.team!==myTeam()) s+=` (สาย ${t.team})`;
+  return esc(s);
+}
+const teamNames = t => t.people.map(n=>nm(n)+(t.teach.includes(n)?'<span class="stag">สอน</span>':"")).join(", ");
+function teamRow(t, withTeam){
+  return `<div class="row static" style="--tc:var(--t-team)">
+    <span class="tm duty"><b>${esc(t.duty)}</b></span>
+    <div class="body">${withTeam?`<span class="kind">สาย ${esc(t.team)}</span>`:""}<span class="ttl" style="font-weight:400">${teamNames(t)}</span>
+      ${t.notes?`<span class="sub">${esc(t.notes)}</span>`:""}</div></div>`;
+}
+function renderTeams(){
+  const chips=`<div class="chips" role="group" aria-label="สาย">${TEAM_IDS.map(k=>`<button class="chip" type="button" data-team="${k}" aria-pressed="${state.team===k}">สาย ${k}</button>`).join("")}</div>`;
+  if(!state.team){ $("v-duty").innerHTML=`${chips}<div class="empty">เลือกสายด้านบนเพื่อดูตารางสาย</div>`; return; }
+  const m=state.teamMonth, all=TEAMS.filter(t=>t.team===state.team);
+  const ward=all.filter(t=>t.duty==="Ward" && t.date.slice(0,7)===m);
+  let list=all.filter(t=>t.duty!=="Ward" && t.date.slice(0,7)===m);
+  const isNow=m===TODAY.slice(0,7);
+  const nPast=isNow?new Set(list.filter(t=>t.date<TODAY).map(t=>t.date)).size:0;
+  if(nPast&&!state.teamPast) list=list.filter(t=>t.date>=TODAY);
+  const none=!all.length?`สาย ${esc(state.team)} ยังไม่มีตาราง`:"ไม่มีรายการในเดือนนี้";
+  $("v-duty").innerHTML=`
+    ${chips}
+    ${monthNav("teamMonth")}
+    ${ward.length?`<div class="wardline"><b>Ward เดือนนี้</b> ${ward.map(teamNames).join(", ")}</div>`:""}
+    ${pastBtn("teamPast",nPast," วัน")}
+    ${list.length?groupByDate(list,t=>teamRow(t,false)):`<div class="empty">${none}</div>`}`;
+}
+/* วันนี้ → สาย: "สายของฉันวันนี้: <duty> (สาย n)" near the top, then every สาย's duties that day folded.
+   Shown only on days with duties (weekdays, not วันหยุด). With เฉพาะของฉัน on: my line only. */
+function todayTeamHTML(d){
+  const day=TEAMS.filter(t=>t.date===d && t.duty!=="Ward");
+  if(!day.length) return "";
+  const ward=TEAMS.filter(t=>t.duty==="Ward" && t.date.slice(0,7)===d.slice(0,7));
+  const mine=[...day,...ward].filter(t=>t.people.includes(ME));
+  const line=mine.length?`<div class="tline mine">สายของฉันวันนี้: ${mine.map(t=>esc(t.duty==="Ward"?"Ward":t.duty)+(t.teach.includes(ME)?" (สอน)":"")+` (สาย ${esc(t.team)})`).join(", ")}</div>`:"";
+  if(state.mine) return mine.length?`<div class="sec" id="sec-team"><h2>สาย</h2>${line}</div>`:"";
+  const n=day.length+ward.length;
+  return `<div class="sec" id="sec-team"><h2>สาย</h2>${line}
+      <button class="rf-toggle" type="button" id="tf-toggle" aria-expanded="${state.tfOpen}">${state.tfOpen?"ซ่อนตารางสาย":`ดูทุกสายวันนี้ (${n})`} ${state.tfOpen?ICON.up:ICON.down}</button>
+      ${state.tfOpen?day.map(t=>teamRow(t,true)).join("")+ward.map(t=>teamRow(t,true)).join(""):""}
+    </div>`;
 }
 
 /* ======================= ลิงก์ ======================= */
@@ -997,12 +1073,12 @@ function render(){
   if(!document.querySelector(`[data-view="${state.tab}"]`)) state.tab="today"; // saved tab no longer exists
   $("mine").setAttribute("aria-pressed",state.mine);
   // เฉพาะของฉัน: not on ของฉัน (already only mine) or the pages not built yet; never for view-only users
-  $("mine").hidden = !inSchedule || ["my","duty","unit"].includes(state.tab);
+  $("mine").hidden = !inSchedule || ["my","duty","unit"].includes(state.tab); // สาย / หน่วย: own name highlighted instead
   $("userbar").hidden = state.tab==="links";
   $("app").classList.toggle("wide", state.tab==="events" && state.evView==="grid");
   document.querySelectorAll("[data-view]").forEach(v=>v.hidden=v.dataset.view!==state.tab);
   document.querySelectorAll("[data-tab]").forEach(b=>b.dataset.tab===state.tab?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  ({today:renderToday, my:renderMine, shifts:renderShifts, duty:()=>renderSoon("v-duty","ตารางสาย"),
+  ({today:renderToday, my:renderMine, shifts:renderShifts, duty:renderTeams,
     events:renderEvents, unit:renderUnit, ug:renderUG, links:renderLinks})[state.tab]();
 }
 $("mine").addEventListener("click",()=>{ state.mine=!state.mine; store.set("mine",state.mine); state.rfOpen=false; render(); });
@@ -1014,6 +1090,8 @@ function activate(t, ev){
   if(t.dataset.day!==undefined){ const n=Number(t.dataset.day); state.day=n===0?TODAY:addDays(state.day,n); state.rfOpen=false; render(); return; }
   if(t.id==="rf-toggle"){ state.rfOpen=!state.rfOpen; render(); return; }
   if(t.id==="uo-toggle"){ state.uoOpen=!state.uoOpen; render(); return; }
+  if(t.id==="tf-toggle"){ state.tfOpen=!state.tfOpen; render(); return; }
+  if(t.dataset.team){ state.team=t.dataset.team; if(!myTeam()) store.set("team",state.team); state.teamPast=false; render(); return; }
   if(t.dataset.unitdiv){ state.unitDiv=t.dataset.unitdiv; if(!myDivision()) store.set("unitDiv",state.unitDiv); state.unitPast=false; render(); return; }
   if(t.dataset.unitview){ state.unitView=t.dataset.unitview; store.set("unitView",state.unitView); render(); return; }
   if(t.dataset.roster){ openRoster(t.dataset.roster); return; }
