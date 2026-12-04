@@ -476,7 +476,7 @@ const state = {
   tab: store.get("tab","today"), mine: store.get("mine",false),
   day:null, rfOpen:false, month:null, slot:store.get("slot","staff"), shiftPast:false,
   unitDiv:undefined, unitView:store.get("unitView","ev"), unitMonth:null, unitPast:false, uoOpen:false,
-  team:undefined, teamMonth:null, teamPast:false, tfOpen:false,
+  team:undefined, teamDuty:"all", teamMonth:null, teamPast:false, tfOpen:false,
   myKind:"all", evType:"all", evView:store.get("evView","list"), evMonth:null, evPast:false, ugYear:"all", ugTeam:"all", ugKind:"all", ugPast:false
 };
 
@@ -891,7 +891,8 @@ function watchMore(){
 function myDivision(){
   const p=person(ME);
   if(!p) return "";
-  if(p.r==="s") return Object.keys(D.groups).find(g=>DIVS.includes(g) && D.groups[g].includes(ME)) || "";
+  // staff: a หน่วยงานต่างๆ group named "RM" or "สาขา RM" (both accepted, Yam 04/12/2026)
+  if(p.r==="s"){ for(const g of Object.keys(D.groups)){ const d=DIVS.find(x=>g===x||g==="สาขา "+x); if(d && D.groups[g].includes(ME)) return d; } return ""; }
   if(p.r==="f"){ const m=/^แพทย์ประจำบ้านต่อยอด\s+(.+)$/.exec(p.p||""); return m && DIVS.includes(m[1]) ? m[1] : ""; }
   return "";
 }
@@ -929,6 +930,8 @@ function renderUnit(){
    with no สาย get the last chip they picked on this phone, and a "เลือกสาย" prompt the first time (like หน่วย).
    Holiday rows never arrive (left out by the server). Rows aren't tappable: everything is on the row. */
 const TEAM_IDS = ["1","2","3","4","5"];
+const TEAM_DUTY_CHIPS = ["OPD","ANC","OR","LR"];
+const dutyName = d => d==="Ward" ? "Ward staff" : d; // app wording (Yam 04/12/2026); the sheet value stays "Ward"
 const myTeam = () => { const g=Object.keys(D.groups).find(g=>/^สาย [1-5]$/.test(g) && D.groups[g].includes(ME)); return g ? g.slice(-1) : ""; };
 function teamDefault(){
   const mine=myTeam(); if(mine) return mine;
@@ -937,7 +940,7 @@ function teamDefault(){
 }
 /** For ของฉัน: "OPD", "OPD (สอน)" if I teach, "Ward (ทั้งเดือน)", plus "(สาย n)" when it is not my own สาย (a trade). */
 function teamDutyLabel(t, forMe){
-  let s=t.duty==="Ward"?"Ward (ทั้งเดือน)":t.duty;
+  let s=t.duty==="Ward"?"Ward staff (ทั้งเดือน)":t.duty;
   if(forMe && t.teach.includes(ME)) s+=" (สอน)";
   if(forMe && t.team!==myTeam()) s+=` (สาย ${t.team})`;
   return esc(s);
@@ -945,24 +948,28 @@ function teamDutyLabel(t, forMe){
 const teamNames = t => t.people.map(n=>nm(n)+(t.teach.includes(n)?'<span class="stag">สอน</span>':"")).join(", ");
 function teamRow(t, withTeam){
   return `<div class="row static" style="--tc:var(--t-team)">
-    <span class="tm duty"><b>${esc(t.duty)}</b></span>
+    <span class="tm duty"><b>${esc(dutyName(t.duty))}</b></span>
     <div class="body">${withTeam?`<span class="kind">สาย ${esc(t.team)}</span>`:""}<span class="ttl" style="font-weight:400">${teamNames(t)}</span>
       ${t.notes?`<span class="sub">${esc(t.notes)}</span>`:""}</div></div>`;
 }
 function renderTeams(){
   const chips=`<div class="chips" role="group" aria-label="สาย">${TEAM_IDS.map(k=>`<button class="chip" type="button" data-team="${k}" aria-pressed="${state.team===k}">สาย ${k}</button>`).join("")}</div>`;
+  // หน้าที่ filter (Yam 04/12/2026), e.g. only LR when looking for a trade. Not saved on the phone, so a filter
+  // left on never hides duties the next time the app opens. Ward staff line only under ทั้งหมด.
+  const duties=`<div class="chips" role="group" aria-label="หน้าที่">${["all",...TEAM_DUTY_CHIPS].map(k=>`<button class="chip" type="button" data-teamduty="${k}" aria-pressed="${state.teamDuty===k}">${k==="all"?"ทั้งหมด":k}</button>`).join("")}</div>`;
   if(!state.team){ $("v-duty").innerHTML=`${chips}<div class="empty">เลือกสายด้านบนเพื่อดูตารางสาย</div>`; return; }
   const m=state.teamMonth, all=TEAMS.filter(t=>t.team===state.team);
-  const ward=all.filter(t=>t.duty==="Ward" && t.date.slice(0,7)===m);
-  let list=all.filter(t=>t.duty!=="Ward" && t.date.slice(0,7)===m);
+  const ward=state.teamDuty==="all"?all.filter(t=>t.duty==="Ward" && t.date.slice(0,7)===m):[];
+  let list=all.filter(t=>t.duty!=="Ward" && t.date.slice(0,7)===m && (state.teamDuty==="all"||t.duty===state.teamDuty));
   const isNow=m===TODAY.slice(0,7);
   const nPast=isNow?new Set(list.filter(t=>t.date<TODAY).map(t=>t.date)).size:0;
   if(nPast&&!state.teamPast) list=list.filter(t=>t.date>=TODAY);
-  const none=!all.length?`สาย ${esc(state.team)} ยังไม่มีตาราง`:"ไม่มีรายการในเดือนนี้";
+  const none=!all.length?`สาย ${esc(state.team)} ยังไม่มีตาราง`:state.teamDuty==="all"?"ไม่มีรายการในเดือนนี้":`ไม่มี ${esc(state.teamDuty)} ในเดือนนี้`;
   $("v-duty").innerHTML=`
     ${chips}
+    ${duties}
     ${monthNav("teamMonth")}
-    ${ward.length?`<div class="wardline"><b>Ward เดือนนี้</b> ${ward.map(teamNames).join(", ")}</div>`:""}
+    ${ward.length?`<div class="wardline"><b>Ward staff เดือนนี้</b> ${ward.map(teamNames).join(", ")}</div>`:""}
     ${pastBtn("teamPast",nPast," วัน")}
     ${list.length?groupByDate(list,t=>teamRow(t,false)):`<div class="empty">${none}</div>`}`;
 }
@@ -973,7 +980,7 @@ function todayTeamHTML(d){
   if(!day.length) return "";
   const ward=TEAMS.filter(t=>t.duty==="Ward" && t.date.slice(0,7)===d.slice(0,7));
   const mine=[...day,...ward].filter(t=>t.people.includes(ME));
-  const line=mine.length?`<div class="tline mine">สายของฉันวันนี้: ${mine.map(t=>esc(t.duty==="Ward"?"Ward":t.duty)+(t.teach.includes(ME)?" (สอน)":"")+` (สาย ${esc(t.team)})`).join(", ")}</div>`:"";
+  const line=mine.length?`<div class="tline mine">สายของฉันวันนี้: ${mine.map(t=>esc(dutyName(t.duty))+(t.teach.includes(ME)?" (สอน)":"")+` (สาย ${esc(t.team)})`).join(", ")}</div>`:"";
   if(state.mine) return mine.length?`<div class="sec" id="sec-team"><h2>สาย</h2>${line}</div>`:"";
   const n=day.length+ward.length;
   return `<div class="sec" id="sec-team"><h2>สาย</h2>${line}
@@ -1091,6 +1098,7 @@ function activate(t, ev){
   if(t.id==="rf-toggle"){ state.rfOpen=!state.rfOpen; render(); return; }
   if(t.id==="uo-toggle"){ state.uoOpen=!state.uoOpen; render(); return; }
   if(t.id==="tf-toggle"){ state.tfOpen=!state.tfOpen; render(); return; }
+  if(t.dataset.teamduty){ state.teamDuty=t.dataset.teamduty; render(); return; }
   if(t.dataset.team){ state.team=t.dataset.team; if(!myTeam()) store.set("team",state.team); state.teamPast=false; render(); return; }
   if(t.dataset.unitdiv){ state.unitDiv=t.dataset.unitdiv; if(!myDivision()) store.set("unitDiv",state.unitDiv); state.unitPast=false; render(); return; }
   if(t.dataset.unitview){ state.unitView=t.dataset.unitview; store.set("unitView",state.unitView); render(); return; }
